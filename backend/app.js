@@ -1,0 +1,20 @@
+import express from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
+import api from './routes/api.js';
+const app=express();
+app.disable('x-powered-by');
+app.use(helmet());
+app.use(cors({origin:process.env.CLIENT_ORIGIN||'http://localhost:5173'}));
+app.use(express.json({limit:'100kb'}));
+app.use('/api/auth',rateLimit({windowMs:15*60*1000,limit:60,standardHeaders:'draft-7',legacyHeaders:false}));
+app.get('/api/health',(_req,res)=>res.json({status:'ok'}));
+app.use('/api',api);
+app.use((_req,res)=>res.status(404).json({error:'Route not found'}));
+app.use((err,_req,res,_next)=>{
+ if(err.name==='ValidationError'||err.name==='CastError')return res.status(400).json({error:err.message});
+ if(err.code===11000)return res.status(409).json({error:'Duplicate record'});
+ console.error(err);res.status(500).json({error:'Internal server error'});
+});
+export default app;
